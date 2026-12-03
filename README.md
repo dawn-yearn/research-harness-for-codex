@@ -4,33 +4,35 @@
 
 Research Harness for Codex 是一套轻量、可恢复的科研工作架构，围绕 Codex 的项目指令、Skill 和 Goal，帮助研究者组织上下文、追踪实验并核验结果。
 
-这个项目的思路和需求来自发起人在机器学习研究中的实践。项目的设计、实现、文档和验证由 Codex 在发起人的指导下完成；后续也计划由 Codex 协助维护，由发起人决定研究方向和审核重要变更。
+这个README是Codex写的，太难读了。建议直接喂给AI来上手这套架构。
 
 一个人配置一次入口，日常给出任务名、目标和授权即可。仓库可以继续使用自己的实验账本、调度器和测试命令。本包的 Python 示例仅依赖 Python 3.8+ 标准库，适合 Windows PowerShell，也可在其他平台的终端运行。
 
 ## 五分钟上手
 
 1. 解压到独立目录，在本 README 所在目录打开终端。运行以下两条命令。第一条应返回 0，显示三项 DEV 样本的平均绝对误差约 0.3333；第二条应返回 1，指出空区间计数错误并缺少使用说明。这一失败是留给接手者发现的反例。
-
+   
    ```text
    python examples/research/lab/calibration/verify.py
    python examples/software/check_release.py
    ```
 
 2. 在两个示例中分别以 `examples/research` 或 `examples/software` 为工作目录打开**全新** Codex 对话。可分别输入“只读接手漂移校准”或“只读接手区间计数发布”。查看回答能否找到有效授权、最近已证节点、下一步、验收命令与证据路径。完整盲测时由验收人另存预期，接手者只收短请求。
+
 3. 接入自己的项目。打开 [项目入口模板](templates/project-AGENTS.md)，把任务名、负责人、真实状态入口和验收入口填入**已有**仓库根 `AGENTS.md` 或其链接的导航页。个人习惯可从[个人模板](templates/personal-AGENTS.md)合并到 `~/.codex/AGENTS.md`。从包内将整个 `.agents/skills/research-resume/` 复制到目标仓库同一路径，保留已有配置；遇到同名技能先比较差异。打开新的项目会话，通过 `$research-resume` 可显式调用。
+
 4. 长任务开始时，用[任务模板](templates/task.md)在既有运行目录记录协议、权限与证据入口。用户显式给出 `/goal` 和本轮完成条件时启用线程 Goal。普通查询可直接回答。维护者亲自用上一步的短请求试接一次，再投入日常使用。
 
 ## 哪些信息谁来维护
 
-| 位置 | 主要内容 | 负责人和更新时机 |
-|---|---|---|
-| 个人 AGENTS.md | 跨项目工作习惯 | 用户在偏好变化时维护 |
-| 根 AGENTS.md 与模块索引 | 如何按任务名定位、状态和验收在哪里 | 项目维护者在新增模块、迁移入口时更新 |
-| 模块状态与本轮协议 | 目标、允许动作、预定指标、预算、阶段及下一步 | 任务负责人启动时定协议，证据或授权改变时更新 |
-| 运行目录、测试输出、调度器 | 输入、代码、环境、模型指纹、实际结果和资源所有者 | 执行者在运行或状态变化时记录，复核者保留自己的验证记录 |
-| 线程 Goal | 本线程的终点、生命周期和完成检查 | 用户启动，负责人对照仓库证据验收；跨线程交接保留原 Goal 所属信息 |
-| 交接摘要 | 最近已证节点、未决问题、下一步、证据路径 | 负责人在转交或中断时更新，详尽日志按需打开 |
+| 位置                | 主要内容                     | 负责人和更新时机                            |
+| ----------------- | ------------------------ | ----------------------------------- |
+| 个人 AGENTS.md      | 跨项目工作习惯                  | 用户在偏好变化时维护                          |
+| 根 AGENTS.md 与模块索引 | 如何按任务名定位、状态和验收在哪里        | 项目维护者在新增模块、迁移入口时更新                  |
+| 模块状态与本轮协议         | 目标、允许动作、预定指标、预算、阶段及下一步   | 任务负责人启动时定协议，证据或授权改变时更新              |
+| 运行目录、测试输出、调度器     | 输入、代码、环境、模型指纹、实际结果和资源所有者 | 执行者在运行或状态变化时记录，复核者保留自己的验证记录         |
+| 线程 Goal           | 本线程的终点、生命周期和完成检查         | 用户启动，负责人对照仓库证据验收；跨线程交接保留原 Goal 所属信息 |
+| 交接摘要              | 最近已证节点、未决问题、下一步、证据路径     | 负责人在转交或中断时更新，详尽日志按需打开               |
 
 ## 六项能力如何工作
 
@@ -46,5 +48,7 @@ Research Harness for Codex 是一套轻量、可恢复的科研工作架构，�
 在本包根目录运行 `python tools/release.py <新的输出目录>`。脚本按固定清单生成 ZIP 和 SHA-256，解压到新目录，逐文件对照源文件，在解压目录运行两例及资源预约回归。它写出 `verification.json`。已有同名发布文件保留，复跑应选择新目录。包内仅含通用模板、Skill、工具和合成示例。真实项目的私有路径、会话记录和数据归项目本地验收目录。
 
 ## 设计来源
+
+另外，简单讲一下背景。这个项目的思路和需求来自 dawnyearn（也就是作者）在机器学习研究中的实践。项目的设计、实现、文档和验证由 Codex 完成；后续也计划由 Codex 协助维护，由作者决定研究方向和审核重要变更。
 
 利用仓库作知识索引、把可检查的约束交给测试；将可复用步骤做成按需技能；用有界的线程 Goal 维持任务并核验结果。分别参见 [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/)、[Iterating Development Workflows](https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex) 和 [Using Goals](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex)。指令和技能的加载位置见 [AGENTS.md](https://developers.openai.com/codex/guides/agents-md) 与 [Skills](https://developers.openai.com/codex/skills)。
