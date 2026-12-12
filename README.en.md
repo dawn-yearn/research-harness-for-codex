@@ -2,55 +2,36 @@
 
 English | [简体中文](README.md)
 
-Research Harness for Codex is a lightweight, resumable research workspace built around Codex project instructions, skills, and thread-scoped Goals. It helps researchers organize context, track experiments, and verify results across sessions.
+Use this workspace to resume research, track experiments and check claims against evidence. Keep your existing protocols, scheduler and records. Give the lead conversation a result to deliver, the resources it may use and a way to verify success. It can choose the method and adapt to what it finds.
 
-The project's ideas and requirements grew out of its creator's machine learning research. Codex designed, implemented, documented, and tested the project under the creator's direction. Codex is also intended to assist with future maintenance, with the creator setting direction and reviewing important changes.
-
-## What it provides
-
-- A short project entry point mapping tasks to their owners, current status, and evidence.
-- A reusable `research-resume` skill for recovering context and checking completion claims.
-- Templates for project instructions, personal working preferences, and task protocols.
-- Two synthetic examples covering a partly completed research task and a misleading completion claim.
-- An optional local SQLite reservation ledger for cooperating jobs on one machine.
-
-The architecture supports goal management, context recovery, agent coordination, evaluation, experiment tracking, and resource scheduling. It builds on existing project records and schedulers.
+The project grew out of its creator’s machine learning research. The creator sets direction and reviews important changes. Codex assists with design, implementation, documentation and validation.
 
 ## Quick start
 
-Python 3.8 or later is needed to run the examples. From this directory, run:
+Run these examples from the package root with Python 3.8 or later. They use only the standard library.
 
 ```text
-python examples/research/lab/calibration/verify.py
-python examples/software/check_release.py
+python -B examples/research/lab/calibration/verify.py
+python -B examples/software/check_release.py
 ```
 
-The first command passes with a three-sample development MAE of approximately 0.3333. The second intentionally exits with code 1, showing an incorrect empty-interval result and a missing release document.
+The first command exits 0 with a development MAE of 1/3 over three samples. The second deliberately exits 1. An empty interval returns the wrong count and a release document is missing.
 
-For your own repository:
+For a blind handoff, use fresh conversations in the two example directories. Give each only the task name and a read-only request. Compare the module, authorization, verified progress, next action and verification method with expectations kept by the reviewer.
 
-1. Adapt [the project entry template](templates/project-AGENTS.md) to point to the real module owners, status records, and evidence. Merge it into the existing root `AGENTS.md` or a linked index.
-2. Copy `.agents/skills/research-resume/` into the same location in your repository. Compare any existing skill with the same name before replacing it.
-3. Use [the task template](templates/task.md) to record a task's scope, acceptance criteria, resources, and evidence in the project's existing records.
-4. Open a new Codex session and ask it to resume a named task. Check that it finds the applicable authorization, latest verified progress, next action, and verification method.
+Merge the [project entry template](templates/project-AGENTS.md) into your project instructions or index. Copy `.agents/skills/research-resume/` to the same path in your repository after checking for local changes. In a new chat, invoke `$research-resume` when needed. The [personal template](templates/personal-AGENTS.md) is optional. The [long-task prompt](templates/task.md), examples and skill text are in Chinese.
 
-Personal conventions can be adapted from [the personal instructions template](templates/personal-AGENTS.md). The detailed operating guide is currently available in [Chinese](README.md), as are the skill instructions and examples.
+## One conversation owns continuation
 
-## Resource reservations and release
+- Use GPT‑6.3 Astra for the lead conversation when available. It can do the work directly or delegate bounded, separately verifiable tasks to GPT‑6.2 Sol or GPT‑6.1 Terra where permitted. Give each writer exclusive scope. Return the finding and evidence, adding limitations when material. Preserve required scientific review and project records.
+- In native Persistent mode, steer the same conversation. On supporting clients, both `/goal` and `/persistent` enter that mode. There is no separate Goal to create or monitor. On clients with a distinct legacy Goal, keep its original owner and lifecycle. Never add a second continuation loop.
+- Check the actual owner, dispatch IDs, jobs, outstanding returns, checkpoints and cumulative budget before resuming. Reuse the same campaign and action IDs across chats and modes. Observe existing jobs and integrate each result once. Preserve uncertain reservations until reconciled. Reading history never reactivates paused, expired or closed work.
+- Change methods within scope, preserving the original outcome and success criteria. Finish unaffected work when a dependency blocks one part. Stop at verification, a user stop, a hard limit or a genuine blocker. Report what was verified and what remains open. A completed run may still miss its scientific target.
 
-[The resource guide](resources.md) describes the optional cooperative ledger. It is a single-host bookkeeping tool and needs a shared database among cooperating jobs. Existing cluster schedulers can continue to manage reservations.
+## Reservations and packaging
 
-To create and verify a release, choose a new output directory and run:
+The optional [reservation guide](resources.md) covers a shared SQLite ledger for trusted collaborators on one host. With `reserve ... --dispatch-once persistent` or `--dispatch-once legacy-goal`, only exit 0 **and** a fresh `dispatch: true` allow the owner to proceed after authorization checks. Exit 3 signals an active replay. Other errors or lost acknowledgements require reconciliation. The ledger does not launch work or enforce external exactly-once execution.
 
-```text
-python tools/release.py <new-output-directory>
-```
+Run `python -B tools/release.py <new-output-directory>`. The tool builds an allowlisted ZIP, verifies extracted bytes, runs both examples, tests resource contention and simulates two continuation modes claiming one action. It writes SHA‑256 and `verification.json`. The checks use synthetic resources.
 
-The script builds an allowlisted ZIP, verifies the extracted files, runs the examples and reservation checks, and writes a SHA-256 digest and verification receipt.
-
-## References
-
-- [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/)
-- [Using Goals in Codex](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex)
-- [Iterating Development Workflows with Codex](https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex)
-- [Codex project instructions](https://developers.openai.com/codex/guides/agents-md) and [skills](https://developers.openai.com/codex/skills)
+See [Using GPT‑6.3](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices), [Long-running work](https://learn.chatgpt.com/docs/long-running-work), [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) and [Harness Engineering](https://openai.com/index/harness-engineering/).

@@ -25,6 +25,11 @@ def arguments():
     reserve.add_argument("job")
     reserve.add_argument("device")
     reserve.add_argument("units", type=positive)
+    reserve.add_argument(
+        "--dispatch-once", choices=("persistent", "legacy-goal", "manual"), metavar="DRIVER",
+        help="Exit 0 only for a fresh reservation, 3 for an active replay. "
+             "DRIVER labels this receipt only (persistent, legacy-goal, manual). No job is started.",
+    )
     finish = commands.add_parser("finish")
     finish.add_argument("campaign")
     finish.add_argument("job")
@@ -90,7 +95,14 @@ def main():
             db.execute("BEGIN IMMEDIATE")
             result = update(db, args)
             db.commit()
+        if args.command == "reserve" and args.dispatch_once:
+            # Changing continuation mode never changes the (campaign, job) key.
+            # Publish a positive decision only after the transaction commits.
+            result["driver"] = args.dispatch_once
+            result["dispatch"] = result["reservation"] == "new"
         print(json.dumps(result))
+        if result.get("dispatch") is False:
+            sys.exit(3)
     finally:
         db.close()
 

@@ -44,7 +44,10 @@ def replay(extracted, staging):
         return result.stdout
 
     dev = json.loads(run("examples/research/lab/calibration/verify.py"))
-    require(dev["pass"] and dev["n"] == 3 and abs(dev["mae"] - 1/3) < 1e-12, "unexpected DEV score")
+    model = extracted / "examples/research/lab/calibration/model.json"
+    require(dev["scope"] == "DEV" and dev["pass"] and dev["n"] == 3
+            and abs(dev["mae"] - 1/3) < 1e-12 and dev["model_sha256"] == sha(model)
+            and json.loads(model.read_text(encoding="utf-8"))["offset"] == 2, "unexpected DEV score")
     release = json.loads(run("examples/software/check_release.py", code=1))
     require([(v["check"], v["pass"]) for v in release] ==
             [("ordinary", True), ("empty", False), ("dist/usage.txt", False)], "wrong negative controls")
@@ -55,24 +58,39 @@ def replay(extracted, staging):
         def book(*args, code=0):
             return run(ledger, ("demo.sqlite", *args), code=code, cwd=scratch)
 
+        def race(requests):
+            contenders = {}
+            try:
+                for label, args in requests.items():
+                    contenders[label] = subprocess.Popen(
+                        [sys.executable, "-B", ledger, "demo.sqlite", "reserve", *args],
+                        cwd=scratch, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                results = []
+                for label, child in contenders.items():
+                    out, err = child.communicate(timeout=30)
+                    row = dict(race=label, args=list(requests[label]), code=child.returncode,
+                               output=out.strip(), error=err.strip())
+                    records.append(row)
+                    results.append(row)
+                return results
+            finally:
+                for child in contenders.values():
+                    if child.poll() is None:
+                        child.kill()
+                        child.communicate()
+
         book("init", "study", "10")
         book("init", "other", "10")
-        contenders = []
-        for campaign in ("study", "other"):
-            args = ["demo.sqlite", "reserve", campaign, "A", "synthetic-device", "6"]
-            contenders.append(subprocess.Popen([sys.executable, "-B", ledger, *args], cwd=scratch,
-                                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
-        winners = []
-        for campaign, contender in zip(("study", "other"), contenders):
-            out, err = contender.communicate(timeout=30)
-            records.append(dict(race=campaign, code=contender.returncode, output=out.strip(), error=err.strip()))
-            if contender.returncode == 0:
-                winners.append(campaign)
-            else:
-                require(contender.returncode == 1 and "reserved by" in err, "unexpected reservation failure")
+        resource = race({name: (name, "A", "synthetic-device", "6") for name in ("study", "other")})
+        winners = [row["race"] for row in resource if row["code"] == 0]
         require(len(winners) == 1, "double booking or no reservation")
+        require(any(r["code"] == 1 and "reserved by" in r["error"] for r in resource),
+                "unexpected reservation failure")
         winner = winners[0]
         require("already active" in book("reserve", winner, "A", "synthetic-device", "6"), "retry changed reservation")
+        # A reservation created by the original CLI also blocks a new driver.
+        old = book("reserve", winner, "A", "synthetic-device", "6", "--dispatch-once", "persistent", code=3)
+        require(json.loads(old)["dispatch"] is False, "pre-existing job was dispatched again")
         book("init", winner, "20", code=1)
         book("reserve", winner, "B", "different-device", "5", code=1)
         book("finish", winner, "A", "4")
@@ -83,6 +101,36 @@ def replay(extracted, staging):
         book("reserve", winner, "C", "synthetic-device", "1", code=1)
         status = json.loads(book("status"))
         require(sum(row["used"] for row in status["jobs"]) == 11, "lost actual usage")
+
+        # Simulate overlapping controllers, without creating a host Goal or launching work.
+        book("init", "handoff", "10")
+        identity = ("handoff", "step-1", "synthetic-slot", "6")
+        drivers = ("legacy-goal", "persistent")
+        attempts = race({d: (*identity, "--dispatch-once", d) for d in drivers})
+        require(sorted(r["code"] for r in attempts) == [0, 3], "expected one fresh decision and one replay")
+        for row in attempts:
+            decision = json.loads(row["output"])
+            require(decision["driver"] == row["race"] and decision["dispatch"] is (row["code"] == 0)
+                    and decision["reservation"] == ("new" if row["code"] == 0 else "already active"),
+                    "inconsistent continuation decision")
+        for driver in drivers:
+            retry = book("reserve", *identity, "--dispatch-once", driver, code=3)
+            require(json.loads(retry)["dispatch"] is False, "lost acknowledgement allowed another dispatch")
+        book("reserve", "handoff", "step-1", "other-slot", "6", "--dispatch-once", "persistent", code=1)
+        book("reserve", "handoff", "step-2", "other-slot", "5", "--dispatch-once", "legacy-goal", code=1)
+        book("finish", "handoff", "step-1", "4")
+        for driver in drivers:
+            book("reserve", *identity, "--dispatch-once", driver, code=1)
+        jobs = [j for j in json.loads(book("status"))["jobs"] if j["campaign"] == "handoff"]
+        require(len(jobs) == 1 and jobs[0]["used"] == 4, "continuation changed job count or usage")
+        # The other driver can admit a distinct authorized step within the original balance.
+        other = next(r["race"] for r in attempts if r["code"] == 3)
+        fresh = book("reserve", "handoff", "step-2", "synthetic-slot", "6", "--dispatch-once", other)
+        require(json.loads(fresh)["dispatch"] is True, "distinct step was blocked")
+        book("finish", "handoff", "step-2", "6")
+        jobs = [j for j in json.loads(book("status"))["jobs"] if j["campaign"] == "handoff"]
+        require({j["job"]: j["used"] for j in jobs} == {"step-1": 4, "step-2": 6},
+                "incorrect cumulative usage after handoff")
     for row in records:
         if row.get("script") == ledger:
             row["script"] = "tools/reservations.py"
